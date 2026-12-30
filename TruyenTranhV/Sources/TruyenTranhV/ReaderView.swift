@@ -10,6 +10,7 @@ struct ReaderView: View {
     @State private var isLoading = true
     @State private var errorMessage: String?
     @State private var showHUD = true
+    @State private var eyeProtect = true
 
     init(chapters: [QQChapter], initialIndex: Int, comicTitle: String) {
         self.chapters = chapters
@@ -56,14 +57,25 @@ struct ReaderView: View {
                                         .foregroundStyle(.gray)
                                         .frame(height: 220)
                                 case .empty:
-                                    ProgressView()
-                                        .tint(.white)
-                                        .frame(height: 320)
+                                    RoundedRectangle(cornerRadius: 4)
+                                        .fill(Color.white.opacity(0.06))
+                                        .frame(height: 360)
+                                        .overlay {
+                                            ProgressView()
+                                                .tint(.white.opacity(0.7))
+                                        }
                                 @unknown default:
                                     EmptyView()
                                 }
                             }
                         }
+                    }
+                }
+                .overlay {
+                    if eyeProtect {
+                        Color.black.opacity(0.22)
+                            .allowsHitTesting(false)
+                            .ignoresSafeArea()
                     }
                 }
                 .onTapGesture {
@@ -76,41 +88,51 @@ struct ReaderView: View {
             if showHUD {
                 VStack {
                     Spacer()
-                    HStack(spacing: 20) {
+                    HStack(spacing: 16) {
                         Button {
                             if currentIndex + 1 < chapters.count {
                                 currentIndex += 1
                             }
                         } label: {
-                            Label("Trước", systemImage: "chevron.left")
+                            Image(systemName: "chevron.left")
+                                .font(.subheadline.weight(.semibold))
                         }
                         .disabled(currentIndex + 1 >= chapters.count)
 
-                        Spacer()
-
                         Text(currentChapter.title)
-                            .font(.caption)
+                            .font(.caption2)
                             .lineLimit(1)
 
-                        Spacer()
+                        Button {
+                            eyeProtect.toggle()
+                        } label: {
+                            Image(systemName: eyeProtect ? "eye.fill" : "eye")
+                                .font(.caption)
+                                .foregroundStyle(eyeProtect ? .yellow : .primary)
+                        }
 
                         Button {
                             if currentIndex - 1 >= 0 {
                                 currentIndex -= 1
                             }
                         } label: {
-                            Label("Sau", systemImage: "chevron.right")
+                            Image(systemName: "chevron.right")
+                                .font(.subheadline.weight(.semibold))
                         }
                         .disabled(currentIndex - 1 < 0)
                     }
-                    .padding()
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
                     .background(.ultraThinMaterial)
+                    .clipShape(Capsule())
+                    .padding(.bottom, 8)
                 }
             }
         }
         .navigationTitle(currentChapter.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(showHUD ? .visible : .hidden, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
         .task(id: currentIndex) {
             await loadChapter()
         }

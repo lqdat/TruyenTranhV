@@ -37,6 +37,17 @@ struct ComicDetailView: View {
                         Text("Nguồn: NetTruyen")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        Button {
+                            toggleBookmark()
+                        } label: {
+                            Label(isBookmarked ? "Đã lưu vào thư viện" : "Thêm vào thư viện", systemImage: isBookmarked ? "bookmark.fill" : "bookmark")
+                                .font(.caption.weight(.medium))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 7)
+                                .background(isBookmarked ? Color.accentColor : Color.gray.opacity(0.18))
+                                .foregroundStyle(isBookmarked ? .white : .primary)
+                                .clipShape(Capsule())
+                        }
                     }
                 }
 
