@@ -1,5 +1,83 @@
 import SwiftUI
 
+final class ComicImageLoader: @unchecked Sendable {
+    static let shared = ComicImageLoader()
+    private let cache = NSCache<NSURL, UIImage>()
+    private let session: URLSession
+
+    private init() {
+        cache.countLimit = 120
+        let config = URLSessionConfiguration.default
+        config.httpMaximumConnectionsPerHost = 6
+        config.requestCachePolicy = .returnCacheDataElseLoad
+        config.urlCache = URLCache(memoryCapacity: 32 * 1024 * 1024, diskCapacity: 128 * 1024 * 1024)
+        session = URLSession(configuration: config)
+    }
+
+    func load(url: URL) async -> UIImage? {
+        if let cached = cache.object(forKey: url as NSURL) {
+            return cached
+        }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 15
+        req.setValue("https://nettruyenus.monster/", forHTTPHeaderField: "Referer")
+        guard let (data, _) = try? await session.data(for: req),
+              let img = UIImage(data: data) else {
+            return nil
+        }
+        cache.setObject(img, forKey: url as NSURL)
+        return img
+    }
+
+    func prefetch(urls: [URL]) {
+        for url in urls.prefix(4) {
+            if cache.object(forKey: url as NSURL) == nil {
+                Task.detached(priority: .utility) {
+                    _ = await self.load(url: url)
+                }
+            }
+        }
+    }
+}
+
+struct CachedComicImage: View {
+    let url: URL
+    let pageNumber: Int
+    @State private var image: UIImage?
+    @State private var failed = false
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: .infinity)
+            } else if failed {
+                Text("Lỗi tải trang \(pageNumber)")
+                    .foregroundStyle(.gray)
+                    .frame(height: 220)
+            } else {
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(Color.white.opacity(0.06))
+                    .frame(height: 360)
+                    .overlay {
+                        ProgressView()
+                            .tint(.white.opacity(0.7))
+                    }
+            }
+        }
+        .task(id: url) {
+            failed = false
+            if let loaded = await ComicImageLoader.shared.load(url: url) {
+                image = loaded
+            } else {
+                failed = true
+            }
+        }
+    }
+}
+
 struct ReaderView: View {
     let chapters: [QQChapter]
     let initialIndex: Int
@@ -45,29 +123,11 @@ struct ReaderView: View {
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(pageURLs.enumerated()), id: \.offset) { idx, url in
-                            AsyncImage(url: url) { phase in
-                                switch phase {
-                                case .success(let image):
-                                    image
-                                        .resizable()
-                                        .scaledToFit()
-                                        .frame(maxWidth: .infinity)
-                                case .failure:
-                                    Text("Lỗi tải trang \(idx + 1)")
-                                        .foregroundStyle(.gray)
-                                        .frame(height: 220)
-                                case .empty:
-                                    RoundedRectangle(cornerRadius: 4)
-                                        .fill(Color.white.opacity(0.06))
-                                        .frame(height: 360)
-                                        .overlay {
-                                            ProgressView()
-                                                .tint(.white.opacity(0.7))
-                                        }
-                                @unknown default:
-                                    EmptyView()
+                            CachedComicImage(url: url, pageNumber: idx + 1)
+                                .onAppear {
+                                    let upcoming = Array(pageURLs.dropFirst(idx + 1).prefix(4))
+                                    ComicImageLoader.shared.prefetch(urls: upcoming)
                                 }
-                            }
                         }
                     }
                 }
