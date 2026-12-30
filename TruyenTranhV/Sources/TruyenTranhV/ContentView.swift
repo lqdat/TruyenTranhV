@@ -36,13 +36,26 @@ struct ExploreView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                Picker("Danh mục", selection: $selectedFeed) {
-                    ForEach(TruyenQQAPI.FeedType.allCases) { type in
-                        Text(type.title).tag(type)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(TruyenQQAPI.FeedType.allCases) { type in
+                            Button {
+                                selectedFeed = type
+                            } label: {
+                                Text(type.title)
+                                    .font(.caption)
+                                    .fontWeight(.medium)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 7)
+                                    .background(selectedFeed == type ? Color.accentColor : Color.gray.opacity(0.15))
+                                    .foregroundStyle(selectedFeed == type ? .white : .primary)
+                                    .clipShape(Capsule())
+                            }
+                        }
                     }
+                    .padding(.horizontal)
+                    .padding(.vertical, 10)
                 }
-                .pickerStyle(.segmented)
-                .padding()
 
                 if isLoading && comics.isEmpty {
                     Spacer()
@@ -71,28 +84,19 @@ struct ExploreView: View {
                                     ComicCardView(comic: comic)
                                 }
                                 .buttonStyle(.plain)
+                                .onAppear {
+                                    if comic.id == comics.last?.id {
+                                        Task { await loadMore() }
+                                    }
+                                }
                             }
                         }
                         .padding(.horizontal)
 
-                        Button {
-                            Task { await loadMore() }
-                        } label: {
-                            if isLoadingMore {
-                                ProgressView()
-                                    .padding()
-                            } else {
-                                Text("Tải thêm truyện (Trang \(currentPage + 1))")
-                                    .font(.subheadline)
-                                    .fontWeight(.medium)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 12)
-                                    .background(.blue.opacity(0.12))
-                                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                                    .padding()
-                            }
+                        if isLoadingMore {
+                            ProgressView("Đang tải thêm...")
+                                .padding()
                         }
-                        .disabled(isLoadingMore)
                     }
                     .refreshable {
                         await load()
@@ -165,8 +169,15 @@ struct SearchView: View {
             }
             .navigationTitle("Tìm kiếm")
             .searchable(text: $query, prompt: "Tên truyện...")
-            .onSubmit(of: .search) {
-                Task { await performSearch() }
+            .task(id: query) {
+                let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty else {
+                    results = []
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(400))
+                guard !Task.isCancelled else { return }
+                await performSearch()
             }
         }
     }

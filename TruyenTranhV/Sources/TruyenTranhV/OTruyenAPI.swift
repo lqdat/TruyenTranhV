@@ -6,13 +6,29 @@ actor TruyenQQAPI {
 
     enum FeedType: String, CaseIterable, Identifiable {
         case home = ""
-        case hot = "/tim-truyen?sort=10"
+        case action = "/the-loai/action"
+        case manhwa = "/the-loai/manhwa"
+        case manhua = "/the-loai/manhua"
+        case manga = "/the-loai/manga"
+        case fantasy = "/the-loai/fantasy"
+        case romance = "/the-loai/romance"
+        case comedy = "/the-loai/comedy"
+        case adventure = "/the-loai/adventure"
+        case shounen = "/the-loai/shounen"
 
         var id: String { rawValue }
         var title: String {
             switch self {
             case .home: return "Mới cập nhật"
-            case .hot: return "Truyện Hot"
+            case .action: return "Action"
+            case .manhwa: return "Manhwa"
+            case .manhua: return "Manhua"
+            case .manga: return "Manga"
+            case .fantasy: return "Fantasy"
+            case .romance: return "Romance"
+            case .comedy: return "Comedy"
+            case .adventure: return "Adventure"
+            case .shounen: return "Shounen"
             }
         }
     }
@@ -32,7 +48,7 @@ actor TruyenQQAPI {
 
     func search(keyword: String) async throws -> [QQComic] {
         let encoded = keyword.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? keyword
-        let html = try await fetchHTML("\(baseURL)/tim-truyen?keyword=\(encoded)")
+        let html = try await fetchHTML("\(baseURL)/tim-kiem?q=\(encoded)")
         return parseComicCards(from: html)
     }
 
