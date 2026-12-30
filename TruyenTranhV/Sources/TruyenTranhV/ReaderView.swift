@@ -9,7 +9,7 @@ final class ComicImageLoader: @unchecked Sendable {
         cache.countLimit = 120
         let config = URLSessionConfiguration.default
         config.httpMaximumConnectionsPerHost = 12
-        config.requestCachePolicy = .returnCacheDataElseLoad
+        config.requestCachePolicy = .useProtocolCachePolicy
         config.urlCache = URLCache(memoryCapacity: 48 * 1024 * 1024, diskCapacity: 256 * 1024 * 1024)
         session = URLSession(configuration: config)
     }
@@ -18,18 +18,22 @@ final class ComicImageLoader: @unchecked Sendable {
         if let cached = cache.object(forKey: url as NSURL) {
             return cached
         }
-        var req = URLRequest(url: url)
-        req.timeoutInterval = 15
-        req.setValue("https://nettruyenus.monster/", forHTTPHeaderField: "Referer")
-        guard let (data, _) = try? await session.data(for: req) else {
-            return nil
+        for attempt in 0..<2 {
+            var req = URLRequest(url: url)
+            req.timeoutInterval = 15
+            req.setValue("https://nettruyenus.monster/", forHTTPHeaderField: "Referer")
+            req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)", forHTTPHeaderField: "User-Agent")
+            if let (data, response) = try? await session.data(for: req),
+               let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
+               let img = await Task.detached(priority: .userInitiated, operation: { UIImage(data: data) }).value {
+                cache.setObject(img, forKey: url as NSURL)
+                return img
+            }
+            if attempt == 0 {
+                try? await Task.sleep(for: .milliseconds(300))
+            }
         }
-        let img = await Task.detached(priority: .userInitiated) {
-            UIImage(data: data)
-        }.value
-        guard let img else { return nil }
-        cache.setObject(img, forKey: url as NSURL)
-        return img
+        return nil
     }
 
     func prefetch(urls: [URL]) {
@@ -84,6 +88,7 @@ struct CachedComicImage: View {
 struct ReaderView: View {
     let chapters: [QQChapter]
     let initialIndex: Int
+    let comicID: String
     let comicTitle: String
 
     @State private var currentIndex: Int
@@ -93,9 +98,10 @@ struct ReaderView: View {
     @State private var showHUD = true
     @State private var eyeProtect = true
 
-    init(chapters: [QQChapter], initialIndex: Int, comicTitle: String) {
+    init(chapters: [QQChapter], initialIndex: Int, comicID: String, comicTitle: String) {
         self.chapters = chapters
         self.initialIndex = initialIndex
+        self.comicID = comicID
         self.comicTitle = comicTitle
         _currentIndex = State(initialValue: initialIndex)
     }
@@ -202,6 +208,7 @@ struct ReaderView: View {
     }
 
     private func loadChapter() async {
+        LibraryStore.shared.setLastRead(comicID: comicID, chapterID: currentChapter.id)
         isLoading = true
         errorMessage = nil
         do {

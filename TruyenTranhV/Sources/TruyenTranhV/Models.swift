@@ -23,12 +23,26 @@ struct QQChapter: Identifiable, Hashable, Sendable {
 final class LibraryStore {
     static let shared = LibraryStore()
     private(set) var bookmarks: [QQComic] = []
+    private(set) var history: [String: String] = [:] // comicID -> chapterID
     private let fileURL: URL
+    private let historyURL: URL
 
     private init() {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         fileURL = docs.appendingPathComponent("bookmarks.json")
+        historyURL = docs.appendingPathComponent("history.json")
         load()
+    }
+
+    func lastReadChapter(for comicID: String) -> String? {
+        history[comicID]
+    }
+
+    func setLastRead(comicID: String, chapterID: String) {
+        history[comicID] = chapterID
+        if let data = try? JSONEncoder().encode(history) {
+            try? data.write(to: historyURL, options: .atomic)
+        }
     }
 
     func isBookmarked(_ comic: QQComic) -> Bool {
@@ -45,11 +59,14 @@ final class LibraryStore {
     }
 
     private func load() {
-        guard let data = try? Data(contentsOf: fileURL),
-              let list = try? JSONDecoder().decode([QQComic].self, from: data) else {
-            return
+        if let data = try? Data(contentsOf: fileURL),
+           let list = try? JSONDecoder().decode([QQComic].self, from: data) {
+            bookmarks = list
         }
-        bookmarks = list
+        if let hData = try? Data(contentsOf: historyURL),
+           let dict = try? JSONDecoder().decode([String: String].self, from: hData) {
+            history = dict
+        }
     }
 
     private func save() {

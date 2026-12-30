@@ -3,6 +3,9 @@ import Foundation
 actor TruyenQQAPI {
     static let shared = TruyenQQAPI()
     private let baseURL = "https://nettruyenus.monster"
+    private var listCache: [String: [QQComic]] = [:]
+    private var chaptersCache: [String: [QQChapter]] = [:]
+    private var imagesCache: [String: [URL]] = [:]
 
     enum FeedType: String, CaseIterable, Identifiable {
         case home = ""
@@ -42,8 +45,12 @@ actor TruyenQQAPI {
         } else {
             urlString = "\(baseURL)\(feed.rawValue)?page=\(page)"
         }
+        let key = "\(feed.rawValue)#\(page)"
+        if let cached = listCache[key] { return cached }
         let html = try await fetchHTML(urlString)
-        return parseComicCards(from: html)
+        let parsed = parseComicCards(from: html)
+        if !parsed.isEmpty { listCache[key] = parsed }
+        return parsed
     }
 
     func search(keyword: String) async throws -> [QQComic] {
@@ -53,6 +60,7 @@ actor TruyenQQAPI {
     }
 
     func fetchChapters(slug: String) async throws -> [QQChapter] {
+        if let cached = chaptersCache[slug] { return cached }
         let html = try await fetchHTML("\(baseURL)/\(slug)")
         let escapedSlug = NSRegularExpression.escapedPattern(for: slug)
         let pattern = #"href="(https://nettruyenus\.monster/"# + escapedSlug + #"/[^"]+)"[^>]*>([^<]+)<"#
@@ -71,10 +79,12 @@ actor TruyenQQAPI {
                 result.append(QQChapter(id: url, title: title))
             }
         }
+        if !result.isEmpty { chaptersCache[slug] = result }
         return result
     }
 
     func fetchChapterImages(chapterPath: String) async throws -> [URL] {
+        if let cached = imagesCache[chapterPath] { return cached }
         let html = try await fetchHTML(chapterPath)
         let pattern = #"<img[^>]+(?:data-original|data-src|src)="(https://api\.khotruyen\.site/[^"]+)""#
         let regex = try NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
@@ -87,6 +97,7 @@ actor TruyenQQAPI {
                 urls.append(url)
             }
         }
+        if !urls.isEmpty { imagesCache[chapterPath] = urls }
         return urls
     }
 
