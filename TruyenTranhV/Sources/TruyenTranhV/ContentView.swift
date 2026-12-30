@@ -197,6 +197,7 @@ struct SearchView: View {
 
 struct LibraryView: View {
     private var store = LibraryStore.shared
+    @State private var backupMessage: String?
 
     private let columns = [
         GridItem(.adaptive(minimum: 110), spacing: 12)
@@ -224,6 +225,28 @@ struct LibraryView: View {
                 }
             }
             .navigationTitle("Thư viện")
+            .toolbar {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button("Sao lưu") {
+                        if let json = store.exportBackupJSON() {
+                            UIPasteboard.general.string = json
+                            backupMessage = "Đã copy dữ liệu sao lưu vào clipboard."
+                        }
+                    }
+                    Button("Khôi phục") {
+                        if let text = UIPasteboard.general.string, store.importBackupJSON(text) {
+                            backupMessage = "Đã khôi phục thư viện và lịch sử đọc."
+                        } else {
+                            backupMessage = "Clipboard không có dữ liệu sao lưu hợp lệ."
+                        }
+                    }
+                }
+            }
+            .alert("Thư viện", isPresented: Binding(get: { backupMessage != nil }, set: { if !$0 { backupMessage = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(backupMessage ?? "")
+            }
         }
     }
 }

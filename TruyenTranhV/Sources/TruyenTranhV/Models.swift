@@ -58,6 +58,34 @@ final class LibraryStore {
         save()
     }
 
+    func exportBackupJSON() -> String? {
+        struct Backup: Codable {
+            let bookmarks: [QQComic]
+            let history: [String: String]
+        }
+        let payload = Backup(bookmarks: bookmarks, history: history)
+        guard let data = try? JSONEncoder().encode(payload) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    func importBackupJSON(_ json: String) -> Bool {
+        struct Backup: Codable {
+            let bookmarks: [QQComic]
+            let history: [String: String]
+        }
+        guard let data = json.data(using: .utf8),
+              let payload = try? JSONDecoder().decode(Backup.self, from: data) else {
+            return false
+        }
+        bookmarks = payload.bookmarks
+        history = payload.history
+        save()
+        if let hData = try? JSONEncoder().encode(history) {
+            try? hData.write(to: historyURL, options: .atomic)
+        }
+        return true
+    }
+
     private func load() {
         if let data = try? Data(contentsOf: fileURL),
            let list = try? JSONDecoder().decode([QQComic].self, from: data) {
