@@ -1,0 +1,17 @@
+{
+  "name": "NétTruyện Repo",
+  "identifier": "com.nettruyen.repo",
+  "apps": [
+    {
+      "name": "NétTruyện",
+      "bundleIdentifier": "com.example.TruyenTranhV",
+      "developerName": "TruyenTranhV",
+      "version": "1.0.0",
+      "versionDate": "2026-12-30T19:30:00+07:00",
+      "localizedDescription": "Đọc truyện tranh tiếng Việt (TruyenQQ).",
+      "downloadURL": "https://raw.githubusercontent.com/lqdat/TruyenTranhV/main/TruyenTranhV/xtool/TruyenTranhV.ipa",
+      "iconURL": "https://raw.githubusercontent.com/lqdat/TruyenTranhV/main/TruyenTranhV/xtool/icon.png",
+      "size": 231872
+    }
+  ]
+}
