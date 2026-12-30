@@ -24,7 +24,9 @@ struct ContentView: View {
 struct ExploreView: View {
     @State private var selectedFeed: TruyenQQAPI.FeedType = .home
     @State private var comics: [QQComic] = []
+    @State private var currentPage = 1
     @State private var isLoading = false
+    @State private var isLoadingMore = false
     @State private var errorMessage: String?
 
     private let columns = [
@@ -72,6 +74,25 @@ struct ExploreView: View {
                             }
                         }
                         .padding(.horizontal)
+
+                        Button {
+                            Task { await loadMore() }
+                        } label: {
+                            if isLoadingMore {
+                                ProgressView()
+                                    .padding()
+                            } else {
+                                Text("Tải thêm truyện (Trang \(currentPage + 1))")
+                                    .font(.subheadline)
+                                    .fontWeight(.medium)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 12)
+                                    .background(.blue.opacity(0.12))
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                                    .padding()
+                            }
+                        }
+                        .disabled(isLoadingMore)
                     }
                     .refreshable {
                         await load()
@@ -88,12 +109,25 @@ struct ExploreView: View {
     private func load() async {
         isLoading = true
         errorMessage = nil
+        currentPage = 1
         do {
-            comics = try await TruyenQQAPI.shared.fetchList(feed: selectedFeed)
+            comics = try await TruyenQQAPI.shared.fetchList(feed: selectedFeed, page: 1)
         } catch {
             errorMessage = "Lỗi tải dữ liệu: \(error.localizedDescription)"
         }
         isLoading = false
+    }
+
+    private func loadMore() async {
+        guard !isLoadingMore else { return }
+        isLoadingMore = true
+        let nextPage = currentPage + 1
+        if let more = try? await TruyenQQAPI.shared.fetchList(feed: selectedFeed, page: nextPage), !more.isEmpty {
+            let existing = Set(comics.map(\.id))
+            comics.append(contentsOf: more.filter { !existing.contains($0.id) })
+            currentPage = nextPage
+        }
+        isLoadingMore = false
     }
 }
 

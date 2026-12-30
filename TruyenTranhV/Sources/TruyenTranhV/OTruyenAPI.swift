@@ -17,8 +17,10 @@ actor TruyenQQAPI {
         }
     }
 
-    func fetchList(feed: FeedType) async throws -> [QQComic] {
-        let html = try await fetchHTML("\(baseURL)\(feed.rawValue)")
+    func fetchList(feed: FeedType, page: Int = 1) async throws -> [QQComic] {
+        let sep = feed.rawValue.isEmpty ? "" : ""
+        let urlString = page <= 1 ? "\(baseURL)\(feed.rawValue)" : "\(baseURL)\(feed.rawValue)?page=\(page)"
+        let html = try await fetchHTML(urlString)
         return parseComicCards(from: html)
     }
 
