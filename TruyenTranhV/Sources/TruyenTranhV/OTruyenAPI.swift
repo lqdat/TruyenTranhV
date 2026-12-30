@@ -2,11 +2,11 @@ import Foundation
 
 actor TruyenQQAPI {
     static let shared = TruyenQQAPI()
-    private let baseURL = "https://truyenqq.com.vn"
+    private let baseURL = "https://nettruyenus.monster"
 
     enum FeedType: String, CaseIterable, Identifiable {
         case home = ""
-        case hot = "/truyen-hot/"
+        case hot = "/tim-truyen?sort=10"
 
         var id: String { rawValue }
         var title: String {
@@ -18,48 +18,56 @@ actor TruyenQQAPI {
     }
 
     func fetchList(feed: FeedType, page: Int = 1) async throws -> [QQComic] {
-        let sep = feed.rawValue.isEmpty ? "" : ""
-        let urlString = page <= 1 ? "\(baseURL)\(feed.rawValue)" : "\(baseURL)\(feed.rawValue)?page=\(page)"
+        let urlString: String
+        if page <= 1 {
+            urlString = "\(baseURL)\(feed.rawValue)"
+        } else if feed.rawValue.contains("?") {
+            urlString = "\(baseURL)\(feed.rawValue)&page=\(page)"
+        } else {
+            urlString = "\(baseURL)\(feed.rawValue)?page=\(page)"
+        }
         let html = try await fetchHTML(urlString)
         return parseComicCards(from: html)
     }
 
     func search(keyword: String) async throws -> [QQComic] {
         let encoded = keyword.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? keyword
-        let html = try await fetchHTML("\(baseURL)/search?q=\(encoded)")
+        let html = try await fetchHTML("\(baseURL)/tim-truyen?keyword=\(encoded)")
         return parseComicCards(from: html)
     }
 
     func fetchChapters(slug: String) async throws -> [QQChapter] {
         let html = try await fetchHTML("\(baseURL)/\(slug)")
         let escapedSlug = NSRegularExpression.escapedPattern(for: slug)
-        let pattern = #"href="(/\#(escapedSlug)/chapter-[^"]+)"[^>]*>([^<]+)<"#
-        let regex = try NSRegularExpression(pattern: pattern.replacingOccurrences(of: #"\/\#\(escapedSlug\)"#, with: "/\(escapedSlug)"), options: [.caseInsensitive])
+        let pattern = #"href="(https://nettruyenus\.monster/"# + escapedSlug + #"/[^"]+)"[^>]*>([^<]+)<"#
+        let regex = try NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
         let ns = html as NSString
         let matches = regex.matches(in: html, range: NSRange(location: 0, length: ns.length))
         var seen = Set<String>()
         var result: [QQChapter] = []
         for m in matches {
-            let path = ns.substring(with: m.range(at: 1))
+            let url = ns.substring(with: m.range(at: 1))
             let title = ns.substring(with: m.range(at: 2)).trimmingCharacters(in: .whitespacesAndNewlines)
-            if seen.insert(path).inserted {
-                result.append(QQChapter(id: path, title: title))
+            if title.isEmpty || title.contains("Đọc từ đầu") || title.contains("Đọc mới nhất") {
+                continue
+            }
+            if seen.insert(url).inserted {
+                result.append(QQChapter(id: url, title: title))
             }
         }
         return result
     }
 
     func fetchChapterImages(chapterPath: String) async throws -> [URL] {
-        let urlString = chapterPath.hasPrefix("http") ? chapterPath : "\(baseURL)\(chapterPath)"
-        let html = try await fetchHTML(urlString)
-        let pattern = #"<img[^>]+(?:data-original|data-src|src)="(/media/images/[^"]+)"#
+        let html = try await fetchHTML(chapterPath)
+        let pattern = #"<img[^>]+(?:data-original|data-src|src)="(https://api\.khotruyen\.site/[^"]+)""#
         let regex = try NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
         let ns = html as NSString
         let matches = regex.matches(in: html, range: NSRange(location: 0, length: ns.length))
         var urls: [URL] = []
         for m in matches {
-            let path = ns.substring(with: m.range(at: 1))
-            if let url = URL(string: "\(baseURL)\(path)") {
+            let raw = ns.substring(with: m.range(at: 1)).replacingOccurrences(of: "&amp;", with: "&")
+            if let url = URL(string: raw) {
                 urls.append(url)
             }
         }
@@ -67,7 +75,7 @@ actor TruyenQQAPI {
     }
 
     private func parseComicCards(from html: String) -> [QQComic] {
-        let pattern = #"<a[^>]+href="/([a-z0-9-]+)"[^>]*>\s*<img[^>]+(?:data-original|data-src|src)="(/media/book/[^"]+)"[^>]*alt="([^"]*)""#
+        let pattern = #"<a[^>]+href="https://nettruyenus\.monster/([a-z0-9-]+)"[^>]*>\s*<img[^>]+(?:data-original|data-src|src)="(https://api\.khotruyen\.site/[^"]+)"[^>]*alt="([^"]*)""#
         guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive, .dotMatchesLineSeparators]) else {
             return []
         }
@@ -77,7 +85,7 @@ actor TruyenQQAPI {
         var comics: [QQComic] = []
         for m in matches {
             let slug = ns.substring(with: m.range(at: 1))
-            let cover = ns.substring(with: m.range(at: 2))
+            let cover = ns.substring(with: m.range(at: 2)).replacingOccurrences(of: "&amp;", with: "&")
             let rawTitle = ns.substring(with: m.range(at: 3)).trimmingCharacters(in: .whitespacesAndNewlines)
             let title = rawTitle.isEmpty ? slug.replacingOccurrences(of: "-", with: " ").capitalized : rawTitle
             if seen.insert(slug).inserted {

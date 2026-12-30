@@ -34,7 +34,7 @@ struct ComicDetailView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(comic.title)
                             .font(.headline)
-                        Text("Nguồn: TruyenQQ")
+                        Text("Nguồn: NetTruyen")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
