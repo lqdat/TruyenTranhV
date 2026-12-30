@@ -196,11 +196,7 @@ struct SearchView: View {
 }
 
 struct LibraryView: View {
-    @AppStorage("bookmarked_qq") private var bookmarkedData: Data = Data()
-
-    private var bookmarks: [QQComic] {
-        (try? JSONDecoder().decode([QQComic].self, from: bookmarkedData)) ?? []
-    }
+    private var store = LibraryStore.shared
 
     private let columns = [
         GridItem(.adaptive(minimum: 110), spacing: 12)
@@ -209,12 +205,12 @@ struct LibraryView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if bookmarks.isEmpty {
+                if store.bookmarks.isEmpty {
                     ContentUnavailableView("Thư viện trống", systemImage: "bookmark", description: Text("Lưu truyện yêu thích để đọc lại nhanh"))
                 } else {
                     ScrollView {
                         LazyVGrid(columns: columns, spacing: 14) {
-                            ForEach(bookmarks) { comic in
+                            ForEach(store.bookmarks) { comic in
                                 NavigationLink {
                                     ComicDetailView(comic: comic)
                                 } label: {

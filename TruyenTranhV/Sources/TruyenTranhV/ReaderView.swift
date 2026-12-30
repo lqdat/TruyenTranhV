@@ -8,9 +8,9 @@ final class ComicImageLoader: @unchecked Sendable {
     private init() {
         cache.countLimit = 120
         let config = URLSessionConfiguration.default
-        config.httpMaximumConnectionsPerHost = 6
+        config.httpMaximumConnectionsPerHost = 12
         config.requestCachePolicy = .returnCacheDataElseLoad
-        config.urlCache = URLCache(memoryCapacity: 32 * 1024 * 1024, diskCapacity: 128 * 1024 * 1024)
+        config.urlCache = URLCache(memoryCapacity: 48 * 1024 * 1024, diskCapacity: 256 * 1024 * 1024)
         session = URLSession(configuration: config)
     }
 
@@ -21,16 +21,19 @@ final class ComicImageLoader: @unchecked Sendable {
         var req = URLRequest(url: url)
         req.timeoutInterval = 15
         req.setValue("https://nettruyenus.monster/", forHTTPHeaderField: "Referer")
-        guard let (data, _) = try? await session.data(for: req),
-              let img = UIImage(data: data) else {
+        guard let (data, _) = try? await session.data(for: req) else {
             return nil
         }
+        let img = await Task.detached(priority: .userInitiated) {
+            UIImage(data: data)
+        }.value
+        guard let img else { return nil }
         cache.setObject(img, forKey: url as NSURL)
         return img
     }
 
     func prefetch(urls: [URL]) {
-        for url in urls.prefix(4) {
+        for url in urls.prefix(10) {
             if cache.object(forKey: url as NSURL) == nil {
                 Task.detached(priority: .utility) {
                     _ = await self.load(url: url)
@@ -125,7 +128,7 @@ struct ReaderView: View {
                         ForEach(Array(pageURLs.enumerated()), id: \.offset) { idx, url in
                             CachedComicImage(url: url, pageNumber: idx + 1)
                                 .onAppear {
-                                    let upcoming = Array(pageURLs.dropFirst(idx + 1).prefix(4))
+                                    let upcoming = Array(pageURLs.dropFirst(idx + 1).prefix(10))
                                     ComicImageLoader.shared.prefetch(urls: upcoming)
                                 }
                         }

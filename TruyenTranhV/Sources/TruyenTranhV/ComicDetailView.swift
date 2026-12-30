@@ -6,14 +6,10 @@ struct ComicDetailView: View {
     @State private var chapters: [QQChapter] = []
     @State private var isLoading = true
     @State private var errorMessage: String?
-    @AppStorage("bookmarked_qq") private var bookmarkedData: Data = Data()
-
-    private var bookmarks: [QQComic] {
-        (try? JSONDecoder().decode([QQComic].self, from: bookmarkedData)) ?? []
-    }
+    private var store = LibraryStore.shared
 
     private var isBookmarked: Bool {
-        bookmarks.contains { $0.id == comic.id }
+        store.isBookmarked(comic)
     }
 
     var body: some View {
@@ -122,14 +118,6 @@ struct ComicDetailView: View {
     }
 
     private func toggleBookmark() {
-        var list = bookmarks
-        if let idx = list.firstIndex(where: { $0.id == comic.id }) {
-            list.remove(at: idx)
-        } else {
-            list.insert(comic, at: 0)
-        }
-        if let data = try? JSONEncoder().encode(list) {
-            bookmarkedData = data
-        }
+        store.toggle(comic)
     }
 }
